@@ -2218,6 +2218,19 @@ function updateSummary() {
 // ⬇️ Hier deine Render.com Backend-URL eintragen sobald deployed:
 // ============================================================
 const BACKEND_URL = window.FLUEVATE_BACKEND;   // siehe config.js
+
+// Kopfzeilen einer Bestellung. Ist der Gast im Kundenkonto angemeldet, geht sein
+// Anmeldeschlüssel mit: Der Server ordnet die Bestellung dann seinem Konto zu
+// (Verlauf, "Erneut bestellen"). Ein abgelaufener Schlüssel stört nicht, der
+// Server nimmt die Bestellung dann ohne Zuordnung an (kundenkonto.js).
+function bestellKopf() {
+    const kopf = { 'Content-Type': 'application/json' };
+    try {
+        const t = localStorage.getItem('customerToken');
+        if (t) kopf['Authorization'] = 'Bearer ' + t;
+    } catch (e) { /* Speicher gesperrt: Gastbestellung */ }
+    return kopf;
+}
 // Faellt config.js aus (nicht mitdeployt, lokal per file:// geblockt), waere
 // die Backend-Adresse undefined und jeder Aufruf ginge ins Leere – mit einer
 // Fehlermeldung, die niemand deuten kann. Lieber sofort deutlich sagen.
@@ -2353,7 +2366,7 @@ async function processOrder() {
 
             const response = await fetch(`${BACKEND_URL}${endpoint}`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: bestellKopf(),
                 body: JSON.stringify({
                     items: warenkorb.map(i => ({
                         name:  i.name,
@@ -2409,7 +2422,7 @@ async function processOrder() {
         const barMode = (currentSelection === 'delivery') ? 'lieferung' : 'abholung';
         const barResp = await fetch(BACKEND_URL + '/api/orders', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: bestellKopf(),
             body: JSON.stringify({
                 items: warenkorb.map(i => ({ name: i.name, price: i.basePreis||i.preis, qty: i.qty||1, extraDetails: i.extraDetails||[], note: i.note||'' })),
                 subtotal: summeWaren, discount: rabatt, deliveryFee: fee, serviceFee: SERVICE_FEE, total: finalTotal,
@@ -4744,6 +4757,187 @@ body.modal-open {
       orig.apply(this, arguments);
       fillCheckout();
     };
+  });
+})();
+</script>
+
+<script src="nachbestellen.js"></script>
+<script>
+// ═══ ERNEUT BESTELLEN (aus dem Kundenkonto) ═══
+// account.html legt die Positionen einer früheren Bestellung in localStorage
+// "reorderItems" und die Bestellart in "reorderMode" und springt hierher. Beides wird
+// einmal gelesen und sofort gelöscht. Die Preise kommen aus der Karte dieser Seite
+// (nachbestellen.js), nie aus der alten Bestellung; was fehlt, ausverkauft ist oder
+// (Mittagsangebote) gerade nicht bestellbar ist, fällt weg, und der Gast erfährt es.
+(function() {
+  const EINTRAEGE = 'reorderItems', ART = 'reorderMode';
+
+  function lesen() {
+    let items = null, art = null;
+    try {
+      art = localStorage.getItem(ART);
+      const roh = localStorage.getItem(EINTRAEGE);
+      if (roh !== null) { try { items = JSON.parse(roh); } catch (e) { items = []; } }
+      localStorage.removeItem(EINTRAEGE);
+      localStorage.removeItem(ART);
+    } catch (e) { return null; }
+    return items === null && art === null ? null : { items: items, art: art };
+  }
+
+  async function holen(pfad) {
+    try {
+      const r = await fetch(BACKEND_URL + pfad, { cache: 'no-store' });
+      return r.ok ? await r.json() : null;
+    } catch (e) { return null; }
+  }
+
+  // Ausverkauft wie in applyAvailability: Name beginnt mit einem gesperrten Namen
+  function gesperrtName(name, gesperrt) {
+    return gesperrt.some(function(d) { return d && name.indexOf(d) === 0; });
+  }
+  function ausverkauft(el, gesperrt) {
+    if (el.getAttribute('data-sold-out') === '1' || el.style.display === 'none') return true;
+    const h3 = el.querySelector('h3');
+    return gesperrtName(h3 ? h3.textContent.trim() : '', gesperrt);
+  }
+
+  function preisAus(text) {
+    const m = /(\d+(?:[.,]\d{1,2})?)/.exec(text || '');
+    return m ? parseFloat(m[1].replace(',', '.')) : null;
+  }
+
+  // Gerichtsname ohne die angehängten Allergen-Codes (<sup>), wie openPizza/openQuickAdd
+  function ohneSup(h3) {
+    const k = h3.cloneNode(true);
+    k.querySelectorAll('sup').forEach(function(s) { s.remove(); });
+    return k.textContent.trim();
+  }
+
+  // Die Karte so lesen, wie die Öffner (openPizza, openPizzaPopup, openQuickAdd) die
+  // Namen und Preise bilden. Andere Öffner gibt es in dieser Karte nicht; ein Artikel
+  // mit einem anderen Öffner bleibt unbekannt und fällt beim Nachbestellen weg.
+  function karteLesen(gesperrt) {
+    const artikel = {};
+    let zeit = null;
+    document.querySelectorAll('.category-title, .product-item').forEach(function(el) {
+      if (el.classList.contains('category-title')) {
+        zeit = Nachbestellen.zeitfensterAusTitel(el.textContent);
+        return;
+      }
+      const h3 = el.querySelector('h3');
+      if (!h3) return;
+      const oc = el.getAttribute('onclick') || '';
+      const art = /openPizza\(/.test(oc) ? 'pizza'
+                : /openPizzaPopup\(/.test(oc) ? 'familie'
+                : /openQuickAdd\(/.test(oc) ? 'fest' : null;
+      if (!art) return;
+      // Die Nummer steht nach dem Aufbau der Karte in data-item-num; openPizzaPopup
+      // (Familienpizza) nimmt nur den Text der Überschrift
+      const num = el.dataset.itemNum;
+      const name = art === 'familie' ? h3.innerText.trim() : ((num ? num + ' ' : '') + ohneSup(h3)).trim();
+      if (!name) return;
+      const preisEl = el.querySelector('.price');
+      const eintrag = {
+        art: art, preis: preisAus(preisEl ? preisEl.textContent : ''), ausverkauft: ausverkauft(el, gesperrt), zeit: zeit,
+        preise: { 20: el.dataset.mini ? parseFloat(el.dataset.mini) : null,
+                  28: el.dataset.normal ? parseFloat(el.dataset.normal) : null,
+                  32: el.dataset.maxi ? parseFloat(el.dataset.maxi) : null }
+      };
+      if (!artikel[name] || artikel[name].ausverkauft) artikel[name] = eintrag;
+    });
+    // Zusatzartikel aus „Dazu noch etwas?“ (addUpsellItem): Name und Preis stehen
+    // am Knopf, nicht in der Karte
+    document.querySelectorAll('#upsellModal [onclick^="addUpsellItem("]').forEach(function(b) {
+      const m = /^addUpsellItem\(\s*'([^']+)'\s*,\s*(\d+(?:\.\d+)?)/.exec(b.getAttribute('onclick'));
+      if (!m || artikel[m[1]]) return;
+      artikel[m[1]] = { art: 'fest', preis: parseFloat(m[2]), ausverkauft: gesperrtName(m[1], gesperrt), zeit: null };
+    });
+
+    return {
+      idBasis: Date.now(),
+      jetzt: new Date(),
+      artikel: artikel,
+      pizzaExtraPreis: function(z, groesse) {
+        return pizzaExtrasList.includes(z) ? extraPreis(z, groesse) : null;
+      },
+      familie: { extras: famExtrasList.map(function(e) { return e.n; }), preis: EXTRA_PRICE_FLAT, frei: FREE_EXTRAS }
+    };
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // Kurzer Hinweis oben, bleibt bis zum Tipp auf „OK“
+  function hinweis(zeilen) {
+    const alt = document.getElementById('nachbestellen-hinweis');
+    if (alt) alt.remove();
+    const box = document.createElement('div');
+    box.id = 'nachbestellen-hinweis';
+    box.setAttribute('role', 'status');
+    box.style.cssText = [
+      'position:fixed', 'top:16px', 'left:50%', 'transform:translateX(-50%)', 'z-index:9999999',
+      'background:var(--pinocciobeckum-flaeche-2)', 'color:var(--pinocciobeckum-schrift)', 'border:1px solid var(--pinocciobeckum-akzent)',
+      'border-radius:12px', 'padding:14px 16px', 'font:14px/1.5 Arial,sans-serif', 'width:min(440px,92vw)',
+      'box-sizing:border-box', 'box-shadow:0 6px 24px rgba(0,0,0,.45)'
+    ].join(';');
+    box.innerHTML = zeilen.map(function(z) { return '<p style="margin:0 0 8px 0;">' + z + '</p>'; }).join('')
+      + '<button type="button" style="background:var(--pinocciobeckum-akzent);color:var(--pinocciobeckum-auf-akzent);border:0;'
+      + 'border-radius:8px;padding:8px 18px;font-weight:bold;cursor:pointer;">OK</button>';
+    box.querySelector('button').onclick = function() { box.remove(); };
+    document.body.appendChild(box);
+  }
+
+  async function uebernehmen() {
+    const g = lesen();
+    if (!g) return;
+    if (g.art === 'lieferung') selectOption('delivery');
+    else if (g.art === 'abholung') selectOption('pickup');
+    if (!Array.isArray(g.items) || !g.items.length) return;
+
+    // Ausverkauft frisch vom Server, wie beim normalen Laden der Seite
+    const verfuegbar = await holen('/api/availability');
+    const gesperrt = verfuegbar && Array.isArray(verfuegbar.disabled) ? verfuegbar.disabled : [];
+
+    const r = Nachbestellen.korbAusBestellung(g.items, karteLesen(gesperrt));
+    if (r.korb.length) {
+      warenkorb = Nachbestellen.zusammenfuehren(warenkorb, r.korb);
+      addFreePizzaIfNeeded();
+      renderWarenkorb();
+    }
+
+    const zeilen = [];
+    if (r.korb.length) zeilen.push('<b>Deine frühere Bestellung liegt im Warenkorb</b> (zu den heutigen Preisen).');
+    else zeilen.push('<b>Aus deiner früheren Bestellung ließ sich nichts in den Warenkorb legen.</b>');
+    if (r.fehlt.length) {
+      zeilen.push('Nicht mehr erhältlich oder ausverkauft, darum nicht im Warenkorb: ' + r.fehlt.map(esc).join(', ') + '.');
+    }
+    const nachZeit = {};
+    r.zeitlich.forEach(function(z) { (nachZeit[z.zeit] = nachZeit[z.zeit] || []).push(z.name); });
+    Object.keys(nachZeit).forEach(function(zeit) {
+      zeilen.push('Gibt es nur ' + esc(zeit) + ', darum nicht übernommen: ' + nachZeit[zeit].map(esc).join(', ') + '.');
+    });
+    hinweis(zeilen);
+    if (r.korb.length && window.innerWidth <= 850 && document.getElementById('mobileCartPanel')) openMobileCartOverlay();
+  }
+
+  // Erst bei "load": Dann hat die Seite eine laufende Bestellung (Wartebildschirm) oder
+  // die Rückkehr von Stripe schon aufgenommen. Steht dieses Fenster offen, leert sein
+  // „Schließen“ den Warenkorb (dankeSchliessen) - also erst danach übernehmen. Die
+  // Einträge bleiben bis dahin liegen, ein Neuladen verliert sie nicht.
+  window.addEventListener('load', function() {
+    try { if (localStorage.getItem(EINTRAEGE) === null && localStorage.getItem(ART) === null) return; } catch (e) { return; }
+    const fenster = document.getElementById('dankeModal');
+    if (fenster && fenster.style.display === 'flex' && typeof window.dankeSchliessen === 'function') {
+      const schliessen = window.dankeSchliessen;
+      window.dankeSchliessen = function() {
+        window.dankeSchliessen = schliessen;
+        schliessen.apply(this, arguments);
+        uebernehmen();
+      };
+      return;
+    }
+    uebernehmen();
   });
 })();
 </script>
