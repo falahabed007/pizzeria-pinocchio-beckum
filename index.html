@@ -3799,12 +3799,14 @@ document.addEventListener('keydown', function(e) {
 </script>
 
 <script>
-(function() {
+// Steht bewusst ausserhalb der Kapsel darunter: Alle Artikel-Fenster (Pizza, Pasta, Salat, Schnellwahl) rufen
+// die Funktion auf. In der Kapsel war sie fuer sie unsichtbar, jeder Klick auf einen Artikel brach dann ab.
 function ohneAllergene(h3) {  // Gerichtsname ohne die angehaengten Allergen-Codes (<sup> aus AM)
   var k = h3.cloneNode(true);
   k.querySelectorAll('sup').forEach(function (s) { s.remove(); });
   return k.textContent.trim();
 }
+(function() {
 var AM = {
   // Allergene je Artikelnummer: nach üblichen Rezepturen ermittelt, im Zweifel gekennzeichnet. Eine Liste des Wirts hat Vorrang.
   "1": "A,G",
