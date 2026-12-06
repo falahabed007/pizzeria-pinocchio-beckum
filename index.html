@@ -7,7 +7,95 @@
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>Pizzeria Pinocchio – Bestellen</title>
+    <!-- SEO:START – erzeugt aus stammdaten.json von seo-einsetzen.js, nicht von Hand aendern -->
+    <title>Pizzeria Pinocchio Beckum – Pizza online bestellen | Lieferung &amp; Abholung</title>
+    <meta name="description" content="Pizzeria Pinocchio in Beckum: Pizza, Pasta, Salate und Pizzabrötchen online bestellen. Lieferung nach Beckum, Neubeckum, Roland und Vellern oder Abholung.">
+    <link rel="canonical" href="https://pizzeriapinocchiobeckum.de/">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="de_DE">
+    <meta property="og:site_name" content="Pizzeria Pinocchio">
+    <meta property="og:title" content="Pizzeria Pinocchio Beckum – Pizza online bestellen | Lieferung &amp; Abholung">
+    <meta property="og:description" content="Pizzeria Pinocchio in Beckum: Pizza, Pasta, Salate und Pizzabrötchen online bestellen. Lieferung nach Beckum, Neubeckum, Roland und Vellern oder Abholung.">
+    <meta property="og:url" content="https://pizzeriapinocchiobeckum.de/">
+    <meta property="og:image" content="https://pizzeriapinocchiobeckum.de/img/menu/banner/pizza.jpg">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#72ab3d">
+    <meta name="apple-mobile-web-app-title" content="Pinocchio">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Restaurant",
+      "name": "Pizzeria Pinocchio",
+      "@id": "https://pizzeriapinocchiobeckum.de/#restaurant",
+      "url": "https://pizzeriapinocchiobeckum.de/",
+      "image": "https://pizzeriapinocchiobeckum.de/img/menu/banner/pizza.jpg",
+      "telephone": "+4925218579479",
+      "address": {
+        "@type": "PostalAddress",
+        "streetAddress": "Stromberger Str. 135",
+        "postalCode": "59269",
+        "addressLocality": "Beckum",
+        "addressCountry": "DE"
+      },
+      "servesCuisine": [
+        "Pizza",
+        "Pasta",
+        "Salate",
+        "Pizzabrötchen"
+      ],
+      "openingHoursSpecification": [
+        {
+          "@type": "OpeningHoursSpecification",
+          "dayOfWeek": [
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ],
+          "opens": "11:00",
+          "closes": "14:00"
+        },
+        {
+          "@type": "OpeningHoursSpecification",
+          "dayOfWeek": [
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ],
+          "opens": "16:00",
+          "closes": "22:00"
+        },
+        {
+          "@type": "OpeningHoursSpecification",
+          "dayOfWeek": [
+            "Saturday",
+            "Sunday"
+          ],
+          "opens": "14:00",
+          "closes": "22:00"
+        }
+      ],
+      "menu": "https://pizzeriapinocchiobeckum.de/#speisekarte",
+      "potentialAction": {
+        "@type": "OrderAction",
+        "target": {
+          "@type": "EntryPoint",
+          "urlTemplate": "https://pizzeriapinocchiobeckum.de/",
+          "inLanguage": "de-DE",
+          "actionPlatform": [
+            "http://schema.org/DesktopWebPlatform",
+            "http://schema.org/MobileWebPlatform"
+          ]
+        },
+        "deliveryMethod": [
+          "http://purl.org/goodrelations/v1#DeliveryModeOwnFleet",
+          "http://purl.org/goodrelations/v1#DeliveryModePickUp"
+        ]
+      }
+    }
+    </script>
+    <!-- SEO:ENDE -->
     <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
     <script src="https://js.stripe.com/v3/"></script>
 
@@ -892,7 +980,7 @@
             <a href="#abholer-angebote" class="cat-nav-link">🛍️ Abholer</a>        </div>
     </div>
 
-    <div class="main-container">
+    <div class="main-container" id="speisekarte"><!-- OPT:SEO – Sprungziel „menu“ der Google-Angaben -->
 
 
     <div class="search-no-results" id="searchNoResults">
