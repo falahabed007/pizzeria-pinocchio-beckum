@@ -39,7 +39,7 @@ jobs:
           for f in index.html account.html impressum.html datenschutz.html \
                    config.js nachbestellen.js CNAME \
                    zaehlung.js google4c576adfd93aed56.html robots.txt sitemap.xml merken.js formular.js beliebt.js \
-                   app-tipp.js manifest.webmanifest werbung.js; do
+                   app-tipp.js manifest.webmanifest werbung.js zurueck.js; do
             cp "$f" _site/
           done
           for d in img/app img/menu/banner fonts vendor; do
